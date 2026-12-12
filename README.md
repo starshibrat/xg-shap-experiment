@@ -34,7 +34,7 @@ Modules
 
 About The Experiment
 ===
-The experiment is SHAP values analysis for diabetes prediction. The datasets used are BRFSS 2017, 2019, 2021, and 2023 that got obtained from CDC with the format of .XPT then got converted to parquet, as you can see in init() function (utils/cleaning.py). Then they undergo some cleaning and got unified as one (out_v3.parquet). The unified dataset then used for building XGBoost and applying SHAP value for further analysis. You can view the experiments in /notebook in this order:
+The experiment is SHAP values analysis for diabetes prediction. The datasets used are BRFSS 2017, 2019, 2021, and 2023 that got obtained from CDC with the format of .XPT then got converted to parquet, as you can see in init() function (utils/cleaning.py). Then they undergo some cleaning and got unified as one (out_v6.parquet). The unified dataset then used for building XGBoost and applying SHAP value for further analysis. You can view the experiments in /notebook in this order:
 - **Dataset cleaning and unification** (brfss.ipynb)
 - **Exploratory data analysis** (eda.ipynb)
 - **Finding XGBoost's best parameters using grid search and cross validation** (model_building_grid_search.ipynb)

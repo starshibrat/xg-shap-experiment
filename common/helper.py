@@ -12,7 +12,7 @@ def load_brfss(
 ):
     if dataset_path is None:
         current_dir = Path(__file__).parent
-        file_path = current_dir / f"../datasets/BRFSS/out_v3.parquet"
+        file_path = current_dir / f"../datasets/BRFSS/out_v6.parquet"
         
     else:
         file_path = Path(dataset_path)
@@ -78,6 +78,7 @@ def load_data_and_scale_pos_weight(
 
         return X_train_np, X_test_np, y_train_np, y_test_np, scale_pos_weight
 
+
 def cast_to_string_categorical_data(df: pd.DataFrame):
     for col in df.columns:
         if col == "DIABETES":
@@ -124,7 +125,7 @@ def load_dummy_lib_classifier(scale_pos_weight: np.float32=1, md: int=None, ntre
 
     return m
 
-def load_dummy_scratch_classifier(scale_pos_weight: np.float32=1, md: int=None) -> XGClassifier:
+def load_dummy_scratch_classifier(scale_pos_weight: np.float32=1, md: int=None, categorical_features: list[int]=[]) -> XGClassifier:
     base_score, objective, random_state, max_depth, n_estimators, eta, enable_categorical, max_cat_to_one_hot, reg_lambda, min_child_weight = load_dummy_xgb_parameter()
 
     if md is not None:
@@ -136,7 +137,7 @@ def load_dummy_scratch_classifier(scale_pos_weight: np.float32=1, md: int=None) 
         base_score=base_score,
         n_estimators=n_estimators,
         learning_rate=eta,
-        categorical_features=[i for i in range(32)],
+        categorical_features=categorical_features,
         reg_lambda=reg_lambda,
         scale_pos_weight=scale_pos_weight
     )

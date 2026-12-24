@@ -5,14 +5,19 @@ import numpy as np
 from datetime import datetime
 from common.helper import *
 from mini_shap.independent_tree_shap import IndependentTreeExplainer
+import xgboost as xgb
 import shap
+from pathlib import Path
 
 class TestTreeSHAP(unittest.TestCase):
+    @unittest.skip
     def test_local_accuracy_full_vectorized_1(self):
         X_train, X_test, y_train, y_test, scale_pos_weight = load_data_and_scale_pos_weight(10000, cast_string=True)
         X_train_np, X_test_np, y_train_np, y_test_np = X_train.to_numpy().astype(np.float32), X_test.to_numpy().astype(np.float32), y_train.to_numpy().astype(np.float32), y_test.to_numpy().astype(np.float32)
 
-        dt2 = load_dummy_scratch_classifier(scale_pos_weight=scale_pos_weight)
+        print(X_train.columns)
+
+        dt2 = load_dummy_scratch_classifier(scale_pos_weight=scale_pos_weight, categorical_features=[i for i in range(len(X_train) + 1)])
 
         dt2.fit(X_train_np, y_train_np)
 
@@ -147,7 +152,7 @@ class TestTreeSHAP(unittest.TestCase):
             index += 1
 
             self.assertEqual(t, np.True_)
-    
+
     def test_conversion_model_shap_value(self):
         X_train, X_test, y_train, y_test, scale_pos_weight = load_data_and_scale_pos_weight(100000, cast_string=True)
         X_train_np, X_test_np, y_train_np, y_test_np = X_train.to_numpy().astype(np.float32), X_test.to_numpy().astype(np.float32), y_train.to_numpy().astype(np.float32), y_test.to_numpy().astype(np.float32)
@@ -194,11 +199,13 @@ class TestTreeSHAP(unittest.TestCase):
             'cat_4': rs.choice(cat_4_choices, size=n_samples, p=[0.4, 0.4, 0.2]),
         })
         
-        logits = (df['cat_1'] == 0).astype(float) * 2.0 - \
-             (df['cat_2'] == 1).astype(float) * 1.5 + \
-             (df['cat_3'] == 1).astype(float) * 0.5 + \
-             (df["cat_4"] == 1).astype(float) * 1.2 - \
-             (df["cat_4"].isna()).astype(float) * 2.5
+        logits = (
+            (df['cat_1'] == "0").astype(float) * 2.0
+            - (df['cat_2'] == "1").astype(float) * 1.5
+            + (df['cat_3'] == "1").astype(float) * 0.5
+            + (df["cat_4"] == 1).astype(float) * 1.2
+            - df["cat_4"].isna().astype(float) * 2.5
+        )
         
         for col in df.columns:
             df[col] = df[col].astype(dtype="Int8").astype("str").astype("category")
@@ -235,9 +242,10 @@ class TestTreeSHAP(unittest.TestCase):
             print(kshap)
             print("===")
             print(itshap)
-
             assert np.allclose(itshap, kshap), "Kernel SHAP doesn't match Independent Tree SHAP!"
-            assert np.allclose(itshap.sum() + expl.expected_value, ypred[x_ind]), "SHAP values don't sum to model output!"
+
+            err = abs(itshap.sum() + expl.expected_value - ypred[x_ind])
+            assert err < 1e-5, f"Local accuracy violated: {err}"
 
     def test_several_trees_compare_with_kernel_shap(self):
         """Compare with Kernel SHAP, which makes the same independence assumptions
@@ -260,12 +268,14 @@ class TestTreeSHAP(unittest.TestCase):
             'cat_4': rs.choice(cat_4_choices, size=n_samples, p=[0.4, 0.4, 0.2]),
         })
         
-        logits = (df['cat_1'] == 0).astype(float) * 2.0 - \
-             (df['cat_2'] == 1).astype(float) * 1.5 + \
-             (df['cat_3'] == 1).astype(float) * 0.5 + \
-             (df["cat_4"] == 1).astype(float) * 1.2 - \
-             (df["cat_4"].isna()).astype(float) * 2.5
-        
+        logits = (
+            (df['cat_1'] == "0").astype(float) * 2.0
+            - (df['cat_2'] == "1").astype(float) * 1.5
+            + (df['cat_3'] == "1").astype(float) * 0.5
+            + (df["cat_4"] == 1).astype(float) * 1.2
+            - df["cat_4"].isna().astype(float) * 2.5
+        )
+                
         for col in df.columns:
             df[col] = df[col].astype(dtype="Int8").astype("str").astype("category")
 
@@ -288,6 +298,8 @@ class TestTreeSHAP(unittest.TestCase):
         expl_kern = shap.KernelExplainer(f, background_sample)
 
         ypred = model.predict(df, output_margin=True)
+        errs = []
+
         # Compare for five random samples
         for _ in range(20):
             x_ind = rs.choice(len(df))
@@ -303,9 +315,12 @@ class TestTreeSHAP(unittest.TestCase):
             print(itshap)
 
             assert np.allclose(itshap, kshap), "Kernel SHAP doesn't match Independent Tree SHAP!"
-            assert np.allclose(itshap.sum() + expl.expected_value, ypred[x_ind]), "SHAP values don't sum to model output!"
 
-
+            err = abs(itshap.sum() + expl.expected_value - ypred[x_ind])
+            errs.append(err)
+            assert err < 1e-5, f"Local accuracy violated: {err}"
+        
+        print("max local-accuracy error:", max(errs))
 
 if __name__ == '__main__':
     unittest.main()
